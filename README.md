@@ -16,8 +16,8 @@ the animal.
 |---|---|---|---|
 | HOG + SVM | 11.5 % | 6.0 % | 2.9 % |
 | HOG + colour histogram + SVM | 13.9 % | 6.5 % | 2.5 % |
-| PetCNN (from scratch) | 33.7 ± 0.7 % | 25.6 % | 3.2 % |
-| PetCNN v2 (from scratch) | 67.6 ± 0.8 % | 62.9 % | 3.3 % |
+| PetCNN (from scratch) | 33.7 ± 0.7 % | 25.6 % | 3.1 % |
+| PetCNN v2 (from scratch) | 67.6 ± 0.8 % | 62.9 % | 3.2 % |
 | ResNet-50 (pretrained on ImageNet) | 93.4 ± 0.3 % | 91.2 % | 3.2 % |
 
 CNN results are means (± standard deviation) over three training seeds. Test accuracy is on all 3,669
@@ -66,10 +66,12 @@ src/
     gradcam.py                    Grad-CAM example figures
     gradcam_share.py              share of each Grad-CAM heatmap that lies on the animal
     learning_curves.py            training and validation curves
+    report_figures.py             the figures used in the report
 checkpoints/                      trained models (SVMs and every CNN seed)
 results/
   svm/, pet_cnn/, pet_cnn_v2/, resnet50/   per model: test summary, per-breed results, training logs, figures
   comparison/                     experiment 2 and Grad-CAM results for all models
+  report_figures/                 the figures used in the report
 ```
 
 ## Setup
@@ -101,7 +103,8 @@ The first line of output should be `3680 3669 37`. Activate the virtual environm
 ## Reproducing the results
 
 Run all commands from the repository root. The trained models are in `checkpoints/`, so every experiment can
-be rerun without training. Training the CNNs needs a GPU.
+be rerun without training. Training the CNNs needs a GPU; the CNNs in `checkpoints/` were trained on Google
+Colab with an NVIDIA T4 GPU.
 
 ### Training
 
@@ -135,9 +138,15 @@ python -m src.experiments.gradcam --model pet_cnn_v2 --seed 2
 
 # Learning curves
 python -m src.experiments.learning_curves --models resnet50 pet_cnn pet_cnn_v2 --seeds 0 1 2
+
+# Figures in the report (after experiment 2 and gradcam_share)
+python -m src.experiments.report_figures
 ```
 
-The Grad-CAM scripts use one seed per CNN: the seed with the median test accuracy.
+The Grad-CAM scripts use one seed per CNN: the seed with the median test accuracy. The Grad-CAM figure in the
+report shows three test images chosen at random with a fixed seed, and prints the share on the animal next to
+the value saved by `gradcam_share.py` as a check. Loading ResNet-50 first fetches the ImageNet weights from
+torchvision (once, then cached), which the checkpoint then overwrites.
 
 ### Where the results are
 
@@ -150,3 +159,5 @@ The Grad-CAM scripts use one seed per CNN: the seed with the median test accurac
 - `results/comparison/experiment2_summary.csv` and `experiment2_predictions.csv`: experiment 2, summary
   and one row per image
 - `results/comparison/gradcam_share_summary.csv` and `gradcam_share_per_image.csv`: Grad-CAM share on the animal
+- `results/report_figures/`: the three figures in the report (`variants_example.png`, `exp2_accuracy.png`,
+  `gradcam_examples.png`). The flowchart of the data split is drawn in LaTeX.
