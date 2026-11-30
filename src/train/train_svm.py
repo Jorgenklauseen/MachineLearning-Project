@@ -20,7 +20,7 @@ def results_file(color=False):
 
 
 PPC_VALUES = [16, 24, 32, 42]
-COLOR_BINS = [16]                  # bins per HSV channel (only with --color)
+COLOR_BINS = [16]                  
 C_RBF = [1, 10]
 GAMMA_FACTORS = [1, 2, 4]          
 C_LINEAR = [0.001, 0.01, 0.1, 1]
@@ -29,7 +29,6 @@ N_JOBS = 4
 
 
 def load_images(dataset, indices, color=False):
-    """128x128 images, as the SVM pipeline expects: grayscale, or RGB with color=True."""
     mode = "RGB" if color else "L"
     X, y = [], []
     for idx in indices:
@@ -100,11 +99,10 @@ def main():
     X_train, y_train = load_images(dataset, train_idx, color)
     X_val, y_val = load_images(dataset, val_idx, color)
 
-    # 1. Choose settings with 5-fold CV on the training data. The test set is not used here.
     cv = StratifiedKFold(K, shuffle=True, random_state=SPLIT_SEED)
     search = GridSearchCV(build_svm(color), make_param_grid(color), cv=cv,
                           scoring="accuracy", n_jobs=N_JOBS, verbose=2)
-    search.fit(X_train, y_train)   # finally refits the best setup on the full training split
+    search.fit(X_train, y_train)  
     save_results(search, color)
 
     model = search.best_estimator_
@@ -115,14 +113,12 @@ def main():
     path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, path)
 
-    # 2. The test set, once
     test_dataset = load_test()
     X_test, y_test = load_images(test_dataset, range(len(test_dataset)), color)
     y_pred = model.predict(X_test)
     print(f"Test: accuracy={(y_pred == y_test).mean():.4f}, "
           f"macro-F1={f1_score(y_test, y_pred, average='macro'):.4f}")
 
-    # 3. Sanity check: shuffled labels should give about 1/37 = 0.027
     y_shuffled = np.random.default_rng(SPLIT_SEED).permutation(y_train)
     control = clone(model).fit(X_train, y_shuffled).score(X_test, y_test)
     print(f"Control with shuffled labels (test): {control:.4f}")

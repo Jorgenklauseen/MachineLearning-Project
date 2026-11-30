@@ -57,7 +57,6 @@ src/
     train_svm.py                  grid search and training of the two SVMs
     train_cnn.py                  training of the CNNs: augmentation, training loop, checkpoints, training log
   tools/
-    check_data.py                 checks that the dataset is in place
     make_background_test.py       makes the original, animal-only and background-only test images
   experiments/
     common_evaluation.py          shared code: loading any model, predicting, bootstrap confidence intervals
@@ -94,18 +93,11 @@ pip install -r requirements.txt
 git clone https://github.com/ml4py/dataset-iiit-pet.git data/oxford-iiit-pet
 git -C data/oxford-iiit-pet checkout ebb5f9e
 
-# 5. Verify the setup
-python -m src.tools.check_data
-```
-
-The first line of output should be `3680 3669 37`. Activate the virtual environment again in each new terminal.
 
 ## Reproducing the results
 
 Run all commands from the repository root. The trained models are in `checkpoints/`, so every experiment can
-be rerun without training. Training the CNNs needs a GPU; the CNNs in `checkpoints/` were trained on Google
-Colab with an NVIDIA T4 GPU.
-
+be rerun without training. Training the CNNs needs a GPU.
 ### Training
 
 ```bash

@@ -1,8 +1,4 @@
-"""Learning curves: loss and accuracy per epoch for training and validation.
-
-Reads the history files from train_cnn.py and saves one figure per model. With several seeds,
-the line is the mean and the shaded band goes from the lowest to the highest seed.
-
+"""
 Example:
     python -m src.experiments.learning_curves --models resnet50 pet_cnn --seeds 0 1 2
 """

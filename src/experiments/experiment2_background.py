@@ -1,12 +1,5 @@
-"""Experiment 2: does the model use the pet or the background?
-
-Evaluates every trained model (SVMs and CNNs) on the three variants made by
-make_background_test.py (original, pet_only, bg_only) and writes one shared table.
-Models without a checkpoint are skipped. With several seeds, each CNN also gets rows with the
-mean, std and median over the seeds for every variant.
-
-If the output files already exist, only the rows for the models evaluated now are replaced, so a
-new model can be added without running the others again.
+"""
+Experiment 2: does the model use the pet or the background?
 
 Examples:
     python -m src.experiments.experiment2_background                  # all models, CNN seed 0
@@ -29,7 +22,7 @@ from src.experiments.common_evaluation import (ALL_MODELS, SVM_MODELS, bootstrap
 
 PET_DIR = DATA_DIR / "oxford-iiit-pet"
 VARIANTS = ["original", "pet_only", "bg_only"]
-GREY = np.array([124, 116, 104], dtype=np.uint8)  # same grey as make_background_test.py
+GREY = np.array([124, 116, 104], dtype=np.uint8)  
 BG_BINS = [0, 0.10, 0.25, 0.50, 1.01]
 
 
@@ -40,7 +33,6 @@ def read_metadata(folder):
 
 
 def background_share(folder, names):
-    """Share of each bg_only image that is still background (not covered by grey)."""
     shares = []
     for name in names:
         img = np.asarray(Image.open(folder / "bg_only" / f"{name}.png").convert("RGB"))
@@ -65,11 +57,9 @@ def summarize(model, seed, variant, y, pred, pred_orig, breeds, rng):
 
 
 def keep_other_models(path, rows, models):
-    """Old rows in path for models not in models, followed by the new rows."""
     if not path.exists():
         return rows
     with open(path, newline="", encoding="utf-8") as f:
-        # The predictions file names runs like pet_cnn_seed0, so strip the seed to get the model
         old = [r for r in csv.DictReader(f) if re.sub(r"_seed\d+$", "", r["model"]) not in models]
     return old + rows
 
@@ -129,7 +119,7 @@ def main():
                                     "bg_share": round(float(bg_share[i]), 4),
                                     **{f"pred_{v}": breeds[preds[v][i]] for v in VARIANTS}})
 
-        # Mean, std and median over the seeds, per variant
+
         summary += model_rows
         n_seeds = len({r["seed"] for r in model_rows})
         if n_seeds > 1:

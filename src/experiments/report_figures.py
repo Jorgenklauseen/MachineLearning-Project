@@ -1,17 +1,5 @@
-"""The figures used in the report, made from the trained models and the saved results.
-
-    variants  one test image as original, animal-only and background-only (introduction)
-    curves    training and validation accuracy per epoch for the three CNNs (methodology)
-    errors    the two most common confusions of ResNet-50, with a correct example of the predicted breed
-    accuracy  accuracy of every model on the three versions of the test set (experiment 2)
-    gradcam   Grad-CAM heatmaps of the three CNNs for three randomly chosen test images
-
-The learning-curve figure only reads the training logs in results/<model>/training/. The error figure only
-reads the ResNet-50 predictions in results/comparison/experiment2_predictions.csv
-and picks the images with a fixed seed. The accuracy figure only reads results/comparison/experiment2_summary.csv.
-The Grad-CAM figure uses the same models, seeds and layers as gradcam_share.py, picks the images with a fixed
-seed from the 3,662 images in results/comparison/gradcam_share_per_image.csv, and prints the share on the
-animal next to the saved value as a check. Run experiment2_background.py and gradcam_share.py first.
+"""
+The figures used in the report, made from the trained models and the saved results.
 
 Examples:
     python -m src.experiments.report_figures                        # all five figures
@@ -41,31 +29,29 @@ OUT_DIR = RESULTS_DIR / "report_figures"
 FIGURES = ["variants", "curves", "errors", "accuracy", "gradcam"]
 DPI = 300
 
-VARIANT_IMAGE = "Abyssinian_201"   # the example image in the variants figure
-CURVE_SEEDS = (0, 1, 2)            # training runs shown in the learning-curve figure
-ERROR_PAIRS = 2                    # number of confusions in the error figure, the most common first
-ERROR_IMAGES = 2                   # wrongly classified images shown per confusion
-ERROR_SEED = 0                     # seed for choosing them
-GRADCAM_IMAGES = 3                 # number of random test images in the Grad-CAM figure
-GRADCAM_SEED = 0                   # seed for choosing them
+VARIANT_IMAGE = "Abyssinian_201"   
+CURVE_SEEDS = (0, 1, 2)            
+ERROR_PAIRS = 2                    
+ERROR_IMAGES = 2                   
+ERROR_SEED = 0                    
+GRADCAM_IMAGES = 3                 
+GRADCAM_SEED = 0                   
 
 MODEL_LABELS = [("svm_hog", "HOG\nSVM"), ("svm_hog_color", "HOG + colour\nSVM"), ("pet_cnn", "PetCNN"),
                 ("pet_cnn_v2", "PetCNN v2"), ("resnet50", "ResNet-50\n(pretrained)")]
 CNN_LABELS = [("pet_cnn", "PetCNN"), ("pet_cnn_v2", "PetCNN v2"), ("resnet50", "ResNet-50")]
-# Colour-blind safe categorical colours, one per test variant
+
 VARIANT_STYLE = [("original", "Original", "#257de0"), ("pet_only", "Animal only", "#f47230"),
                  ("bg_only", "Background only", "#00b894")]
 TEXT, MUTED, GRID = "#1f1f1f", "#5c5c5c", "#e3e3e3"
 
 
 def model_view(name):
-    """A test image as the CNNs see it (resized and centre-cropped by eval_transform), without the normalisation."""
     x = eval_transform(Image.open(PET_DIR / "images" / f"{name}.jpg").convert("RGB"))
     return np.clip(x.permute(1, 2, 0).numpy() * np.array(STD) + np.array(MEAN), 0, 1)
 
 
 def figure_variants(path):
-    """The three versions of one test image, made exactly as in make_background_test.py."""
     image, trimap = load(VARIANT_IMAGE)
     panels = [(image, "(a) Original"), (make_pet_only(image, trimap), "(b) Animal only"),
               (make_bg_only(image, trimap, "box"), "(c) Background only")]
@@ -80,8 +66,6 @@ def figure_variants(path):
 
 
 def figure_curves(path):
-    """Training and validation accuracy per epoch for each CNN: mean over the seeds, with the range as a band.
-    The training accuracy is the one logged during each epoch, on augmented images and in training mode."""
     style = {"font.size": 8, "axes.edgecolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED}
     lines = [("train_accuracy", "Training", "#257de0", (0, (4, 2))), ("val_accuracy", "Validation", "#f47230", "-")]
     with plt.rc_context(style):
@@ -113,8 +97,6 @@ def figure_curves(path):
 
 
 def figure_errors(path):
-    """The most common confusions of ResNet-50 (median seed) on the original test images. Each row shows
-    wrongly classified images of one breed and a correctly classified image of the breed they were taken for."""
     run = f"resnet50_seed{SEEDS['resnet50']}"
     with open(COMPARISON_DIR / "experiment2_predictions.csv", newline="", encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if r["model"] == run]
@@ -138,7 +120,6 @@ def figure_errors(path):
 
 
 def figure_accuracy(path):
-    """Accuracy per model and test variant (SVMs: one run, CNNs: mean over the seeds)."""
     acc = {}
     with open(COMPARISON_DIR / "experiment2_summary.csv", newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
@@ -179,12 +160,11 @@ def draw_accuracy(acc, path):
 
 
 def figure_gradcam(path):
-    """Grad-CAM for randomly chosen test images, with the animal outline and the share on the animal."""
     breeds = test_split()[2]
     with open(COMPARISON_DIR / "gradcam_share_per_image.csv", newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     first = f"resnet50_seed{SEEDS['resnet50']}"
-    names = [r["name"] for r in rows if r["model"] == first]   # the 3,662 images, in a fixed order
+    names = [r["name"] for r in rows if r["model"] == first]   
     true = {r["name"]: breeds.index(r["true"]) for r in rows if r["model"] == first}
     saved = {(r["model"], r["name"]): float(r["share"]) for r in rows}
     pick = [names[i] for i in np.random.default_rng(GRADCAM_SEED).choice(len(names), GRADCAM_IMAGES, replace=False)]
@@ -202,7 +182,7 @@ def figure_gradcam(path):
         model = load_model(model_name, SEEDS[model_name])
         layer = model.layer4[-1] if model_name.startswith("resnet50") else model.features[-1]
         with GradCAM(model=model, target_layers=[layer]) as cam:
-            heat = cam(input_tensor=torch.stack(images), targets=None)   # predicted class
+            heat = cam(input_tensor=torch.stack(images), targets=None)   
             pred = cam.outputs.argmax(dim=1).cpu().numpy()
         shares = (heat * np.array(masks)).sum(axis=(1, 2)) / np.maximum(heat.sum(axis=(1, 2)), 1e-12)
         results[model_name] = (heat, pred, shares)

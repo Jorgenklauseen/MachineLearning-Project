@@ -1,10 +1,5 @@
-"""Experiment 1: error analysis on the official test split, for one model (SVM or CNN).
-
-Accuracy with 95 % CI and macro-F1, precision and recall per breed, the breeds with highest
-recall and the most common confusions, with example figures.
-
-With several seeds (CNNs), every seed is evaluated and the tables get the mean, std and median
-over the seeds. The figures and confusion lists use the seed with the median accuracy.
+"""
+Experiment 1: error analysis on the official test split, for one model (SVM or CNN).
 
 Examples:
     python -m src.experiments.experiment1_errors --model svm_hog_color

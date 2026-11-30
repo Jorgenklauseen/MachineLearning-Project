@@ -25,8 +25,6 @@ train_transform = transforms.Compose([
     transforms.Normalize(MEAN, STD),
 ])
 
-# Stronger augmentation for models trained from scratch: random scale and position, and mild
-# colour changes. No hue shift, since fur colour is what separates some breeds.
 strong_train_transform = transforms.Compose([
     transforms.RandomResizedCrop(IMAGE_SIZE, scale=(0.35, 1.0)),
     transforms.RandomHorizontalFlip(),
@@ -35,10 +33,8 @@ strong_train_transform = transforms.Compose([
     transforms.Normalize(MEAN, STD),
 ])
 
-# Models not listed here use train_transform
 TRAIN_TRANSFORMS = {"pet_cnn_v2": strong_train_transform}
 
-# Same scale as training (resize to 256, then 224 crop), but centred and without randomness
 eval_transform = transforms.Compose([
     transforms.Resize((256, 256)),
     transforms.CenterCrop(IMAGE_SIZE),
@@ -72,7 +68,6 @@ def make_loaders(model, debug):
 
 
 def make_scheduler(optimizer, epochs, warmup):
-    """Cosine decay over all epochs, optionally after a linear warmup from 10 % of the learning rate."""
     cosine = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs - warmup)
     if warmup == 0:
         return cosine
@@ -81,7 +76,6 @@ def make_scheduler(optimizer, epochs, warmup):
 
 
 def train_one_epoch(model, loader, loss_fn, optimizer, device):
-    """Returns (loss, accuracy) on the training data, measured while training (with augmentation)."""
     model.train()
     total_loss, correct = 0.0, 0
     for images, labels in loader:
@@ -100,7 +94,6 @@ def train_one_epoch(model, loader, loss_fn, optimizer, device):
 
 @torch.no_grad()
 def evaluate(model, loader, loss_fn, device):
-    """Returns (loss, accuracy) on the validation data."""
     model.eval()
     total_loss, correct = 0.0, 0
     for images, labels in loader:
@@ -119,7 +112,6 @@ def save_history(path, history):
 
 
 def load_checkpoint(path, device="cpu"):
-    """Returns (state_dict, metadata). Also reads old checkpoints that only hold a state_dict."""
     checkpoint = torch.load(path, map_location=device)
     if "model_state" in checkpoint:
         return checkpoint["model_state"], {k: v for k, v in checkpoint.items() if k != "model_state"}
@@ -127,14 +119,12 @@ def load_checkpoint(path, device="cpu"):
 
 
 def train(args, seed):
-    """Trains one model with one seed. Returns the best validation accuracy."""
     set_seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"\n=== {args.model}, seed {seed} (device: {device}) ===")
 
     train_loader, val_loader = make_loaders(args.model, args.debug)
     model = build_model(args.model).to(device)
-    # Label smoothing only in the training loss, so val loss stays comparable between models
     train_loss_fn = nn.CrossEntropyLoss(label_smoothing=args.label_smoothing)
     eval_loss_fn = nn.CrossEntropyLoss()
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)

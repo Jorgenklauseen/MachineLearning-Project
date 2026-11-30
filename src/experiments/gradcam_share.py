@@ -1,21 +1,5 @@
-"""Grad-CAM attention on the animal: how much of each heatmap lies on the pet.
-
-For every test image with a pet in its trimap (the same 3,662 images as experiment 2), the Grad-CAM
-heatmap for the predicted breed is compared with the pet mask from the trimap:
-
-    share = sum(cam * mask) / sum(cam)     share of the activation that lies on the pet
-    area  = mean(mask)                     share of the image the pet covers; a flat heatmap gets share = area
-    peak_on_pet                            whether the strongest point of the heatmap lies on the pet
-
-The mask is the pet plus the trimap's border zone, cropped exactly like the model input
-(resize to 256x256, centre crop 224). Heatmaps come from the last conv block (ResNet-50: 7x7,
-PetCNN: 14x14) and are upsampled to 224x224, so they are coarse and spill over the pet's edges.
-
-Each model is evaluated with one training seed: by default the seed with median test accuracy,
-the same one the figures in experiment 1 use. If experiment 2 has been run, each image is also linked
-to whether its prediction changed when the background was removed (pet_only).
-
-If the output files already exist, only the rows for the models evaluated now are replaced.
+"""
+Grad-CAM attention on the animal: how much of each heatmap lies on the pet.
 
 Examples:
     python -m src.experiments.gradcam_share
