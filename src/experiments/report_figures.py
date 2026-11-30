@@ -67,31 +67,39 @@ def figure_variants(path):
 
 def figure_curves(path):
     style = {"font.size": 8, "axes.edgecolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED}
-    lines = [("train_accuracy", "Training", "#257de0", (0, (4, 2))), ("val_accuracy", "Validation", "#f47230", "-")]
+    lines = [("train", "Training", "#257de0", (0, (4, 2))), ("val", "Validation", "#f47230", "-")]
+    rows = [("accuracy", "Accuracy (%)", 100), ("loss", "Loss", 1)]
+    top = [0.0] * len(rows)   # highest value in each row, so the shared y-axis shows every band
     with plt.rc_context(style):
-        fig, axes = plt.subplots(1, len(CNN_LABELS), figsize=(7.0, 2.2), sharey=True)
-        for ax, (model, label) in zip(axes, CNN_LABELS):
+        fig, axes = plt.subplots(len(rows), len(CNN_LABELS), figsize=(7.0, 4.0), sharey="row")
+        for col, (model, label) in enumerate(CNN_LABELS):
             runs = []
             for seed in CURVE_SEEDS:
                 with open(RESULTS_DIR / model / "training" / f"{model}_seed{seed}.csv", newline="",
                           encoding="utf-8") as f:
                     runs.append(list(csv.DictReader(f)))
             epochs = np.arange(1, len(runs[0]) + 1)
-            for column, name, color, dash in lines:
-                values = 100 * np.array([[float(r[column]) for r in run] for run in runs])
-                ax.fill_between(epochs, values.min(axis=0), values.max(axis=0), color=color, alpha=0.2, linewidth=0)
-                ax.plot(epochs, values.mean(axis=0), color=color, linestyle=dash, linewidth=1.5, label=name)
-            ax.set_title(label, fontsize=8.5, color=TEXT)
-            ax.set_xlabel("Epoch", color=TEXT)
-            ax.set_xlim(1, epochs[-1])
-            ax.set_ylim(0, 100)
-            ax.yaxis.grid(True, color=GRID, linewidth=0.6)
-            ax.set_axisbelow(True)
-            for side in ("top", "right"):
-                ax.spines[side].set_visible(False)
-        axes[0].set_ylabel("Accuracy (%)", color=TEXT)
-        axes[0].legend(loc="upper left", frameon=False, fontsize=7.5, handlelength=2.2)
-        fig.tight_layout(pad=0.3, w_pad=1.0)
+            for row, (metric, ylabel, scale) in enumerate(rows):
+                ax = axes[row, col]
+                for prefix, name, color, dash in lines:
+                    values = scale * np.array([[float(r[f"{prefix}_{metric}"]) for r in run] for run in runs])
+                    ax.fill_between(epochs, values.min(axis=0), values.max(axis=0), color=color, alpha=0.2,
+                                    linewidth=0)
+                    ax.plot(epochs, values.mean(axis=0), color=color, linestyle=dash, linewidth=1.5, label=name)
+                    top[row] = max(top[row], values.max())
+                ax.set_xlim(1, epochs[-1])
+                ax.yaxis.grid(True, color=GRID, linewidth=0.6)
+                ax.set_axisbelow(True)
+                for side in ("top", "right"):
+                    ax.spines[side].set_visible(False)
+                if col == 0:
+                    ax.set_ylabel(ylabel, color=TEXT)
+            axes[0, col].set_title(label, fontsize=8.5, color=TEXT)
+            axes[-1, col].set_xlabel("Epoch", color=TEXT)
+        axes[0, 0].set_ylim(0, 100)
+        axes[1, 0].set_ylim(0, 1.05 * top[1])
+        axes[0, 0].legend(loc="upper left", frameon=False, fontsize=7.5, handlelength=2.2)
+        fig.tight_layout(pad=0.3, w_pad=1.0, h_pad=0.8)
         fig.savefig(path, dpi=DPI)
         plt.close(fig)
 
