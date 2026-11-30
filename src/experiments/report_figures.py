@@ -1,20 +1,25 @@
 """The figures used in the report, made from the trained models and the saved results.
 
-    variants  Figure 1: one test image as original, animal-only and background-only
-    accuracy  Figure 2: accuracy of every model on the three versions of the test set (experiment 2)
-    gradcam   Figure 3: Grad-CAM heatmaps of the three CNNs for three randomly chosen test images
+    variants  one test image as original, animal-only and background-only (introduction)
+    curves    training and validation accuracy per epoch for the three CNNs (methodology)
+    errors    the two most common confusions of ResNet-50, with a correct example of the predicted breed
+    accuracy  accuracy of every model on the three versions of the test set (experiment 2)
+    gradcam   Grad-CAM heatmaps of the three CNNs for three randomly chosen test images
 
-The accuracy figure only reads results/comparison/experiment2_summary.csv. The Grad-CAM figure uses the
-same models, seeds and layers as gradcam_share.py, picks the images with a fixed seed from the 3,662 images
-in results/comparison/gradcam_share_per_image.csv, and prints the share on the animal next to the saved
-value as a check. Run experiment2_background.py and gradcam_share.py first.
+The learning-curve figure only reads the training logs in results/<model>/training/. The error figure only
+reads the ResNet-50 predictions in results/comparison/experiment2_predictions.csv
+and picks the images with a fixed seed. The accuracy figure only reads results/comparison/experiment2_summary.csv.
+The Grad-CAM figure uses the same models, seeds and layers as gradcam_share.py, picks the images with a fixed
+seed from the 3,662 images in results/comparison/gradcam_share_per_image.csv, and prints the share on the
+animal next to the saved value as a check. Run experiment2_background.py and gradcam_share.py first.
 
 Examples:
-    python -m src.experiments.report_figures                        # all three figures
-    python -m src.experiments.report_figures --figures gradcam      # only one
+    python -m src.experiments.report_figures                        # all five figures
+    python -m src.experiments.report_figures --figures errors       # only one
 """
 import argparse
 import csv
+from collections import Counter
 
 import cv2
 import matplotlib
@@ -33,11 +38,15 @@ from src.tools.make_background_test import PET_DIR, load, make_bg_only, make_pet
 from src.train.train_cnn import MEAN, STD, eval_transform
 
 OUT_DIR = RESULTS_DIR / "report_figures"
-FIGURES = ["variants", "accuracy", "gradcam"]
+FIGURES = ["variants", "curves", "errors", "accuracy", "gradcam"]
 DPI = 300
 
-VARIANT_IMAGE = "Abyssinian_201"   # the example image in figure 1
-GRADCAM_IMAGES = 3                 # number of random test images in figure 3
+VARIANT_IMAGE = "Abyssinian_201"   # the example image in the variants figure
+CURVE_SEEDS = (0, 1, 2)            # training runs shown in the learning-curve figure
+ERROR_PAIRS = 2                    # number of confusions in the error figure, the most common first
+ERROR_IMAGES = 2                   # wrongly classified images shown per confusion
+ERROR_SEED = 0                     # seed for choosing them
+GRADCAM_IMAGES = 3                 # number of random test images in the Grad-CAM figure
 GRADCAM_SEED = 0                   # seed for choosing them
 
 MODEL_LABELS = [("svm_hog", "HOG\nSVM"), ("svm_hog_color", "HOG + colour\nSVM"), ("pet_cnn", "PetCNN"),
@@ -49,8 +58,14 @@ VARIANT_STYLE = [("original", "Original", "#257de0"), ("pet_only", "Animal only"
 TEXT, MUTED, GRID = "#1f1f1f", "#5c5c5c", "#e3e3e3"
 
 
+def model_view(name):
+    """A test image as the CNNs see it (resized and centre-cropped by eval_transform), without the normalisation."""
+    x = eval_transform(Image.open(PET_DIR / "images" / f"{name}.jpg").convert("RGB"))
+    return np.clip(x.permute(1, 2, 0).numpy() * np.array(STD) + np.array(MEAN), 0, 1)
+
+
 def figure_variants(path):
-    """Figure 1: the three versions of one test image, made exactly as in make_background_test.py."""
+    """The three versions of one test image, made exactly as in make_background_test.py."""
     image, trimap = load(VARIANT_IMAGE)
     panels = [(image, "(a) Original"), (make_pet_only(image, trimap), "(b) Animal only"),
               (make_bg_only(image, trimap, "box"), "(c) Background only")]
@@ -64,8 +79,66 @@ def figure_variants(path):
     plt.close(fig)
 
 
+def figure_curves(path):
+    """Training and validation accuracy per epoch for each CNN: mean over the seeds, with the range as a band.
+    The training accuracy is the one logged during each epoch, on augmented images and in training mode."""
+    style = {"font.size": 8, "axes.edgecolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED}
+    lines = [("train_accuracy", "Training", "#257de0", (0, (4, 2))), ("val_accuracy", "Validation", "#f47230", "-")]
+    with plt.rc_context(style):
+        fig, axes = plt.subplots(1, len(CNN_LABELS), figsize=(7.0, 2.2), sharey=True)
+        for ax, (model, label) in zip(axes, CNN_LABELS):
+            runs = []
+            for seed in CURVE_SEEDS:
+                with open(RESULTS_DIR / model / "training" / f"{model}_seed{seed}.csv", newline="",
+                          encoding="utf-8") as f:
+                    runs.append(list(csv.DictReader(f)))
+            epochs = np.arange(1, len(runs[0]) + 1)
+            for column, name, color, dash in lines:
+                values = 100 * np.array([[float(r[column]) for r in run] for run in runs])
+                ax.fill_between(epochs, values.min(axis=0), values.max(axis=0), color=color, alpha=0.2, linewidth=0)
+                ax.plot(epochs, values.mean(axis=0), color=color, linestyle=dash, linewidth=1.5, label=name)
+            ax.set_title(label, fontsize=8.5, color=TEXT)
+            ax.set_xlabel("Epoch", color=TEXT)
+            ax.set_xlim(1, epochs[-1])
+            ax.set_ylim(0, 100)
+            ax.yaxis.grid(True, color=GRID, linewidth=0.6)
+            ax.set_axisbelow(True)
+            for side in ("top", "right"):
+                ax.spines[side].set_visible(False)
+        axes[0].set_ylabel("Accuracy (%)", color=TEXT)
+        axes[0].legend(loc="upper left", frameon=False, fontsize=7.5, handlelength=2.2)
+        fig.tight_layout(pad=0.3, w_pad=1.0)
+        fig.savefig(path, dpi=DPI)
+        plt.close(fig)
+
+
+def figure_errors(path):
+    """The most common confusions of ResNet-50 (median seed) on the original test images. Each row shows
+    wrongly classified images of one breed and a correctly classified image of the breed they were taken for."""
+    run = f"resnet50_seed{SEEDS['resnet50']}"
+    with open(COMPARISON_DIR / "experiment2_predictions.csv", newline="", encoding="utf-8") as f:
+        rows = [r for r in csv.DictReader(f) if r["model"] == run]
+    confusions = Counter((r["true"], r["pred_original"]) for r in rows if r["pred_original"] != r["true"])
+    rng = np.random.default_rng(ERROR_SEED)
+
+    fig, axes = plt.subplots(ERROR_PAIRS, ERROR_IMAGES + 1, figsize=(7.0, 2.6 * ERROR_PAIRS), squeeze=False)
+    for row, ((true, pred), count) in enumerate(confusions.most_common(ERROR_PAIRS)):
+        print(f"  {true} predicted as {pred}: {count} images")
+        wrong = sorted(r["name"] for r in rows if r["true"] == true and r["pred_original"] == pred)
+        right = sorted(r["name"] for r in rows if r["true"] == pred and r["pred_original"] == pred)
+        picks = list(rng.choice(wrong, ERROR_IMAGES, replace=False)) + [rng.choice(right)]
+        titles = [f"True: {true}\nPredicted: {pred}"] * ERROR_IMAGES + [f"Correctly classified\n{pred}"]
+        for ax, name, title in zip(axes[row], picks, titles):
+            ax.imshow(model_view(name))
+            ax.set_title(title, fontsize=7.5, pad=3)
+            ax.axis("off")
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.92, bottom=0.01, wspace=0.05, hspace=0.25)
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+
+
 def figure_accuracy(path):
-    """Figure 2: accuracy per model and test variant (SVMs: one run, CNNs: mean over the seeds)."""
+    """Accuracy per model and test variant (SVMs: one run, CNNs: mean over the seeds)."""
     acc = {}
     with open(COMPARISON_DIR / "experiment2_summary.csv", newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
@@ -106,7 +179,7 @@ def draw_accuracy(acc, path):
 
 
 def figure_gradcam(path):
-    """Figure 3: Grad-CAM for randomly chosen test images, with the animal outline and the share on the animal."""
+    """Grad-CAM for randomly chosen test images, with the animal outline and the share on the animal."""
     breeds = test_split()[2]
     with open(COMPARISON_DIR / "gradcam_share_per_image.csv", newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
@@ -171,6 +244,8 @@ def main():
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     makers = {"variants": (figure_variants, "variants_example.png"),
+              "curves": (figure_curves, "learning_curves.png"),
+              "errors": (figure_errors, "error_examples.png"),
               "accuracy": (figure_accuracy, "exp2_accuracy.png"),
               "gradcam": (figure_gradcam, "gradcam_examples.png")}
     for figure in args.figures:
